@@ -1,98 +1,66 @@
-# Telemetría RC · Grupo 11
+# Telemetría RC · Monitor de accidentes para un carro a control remoto
 
-Proyecto local integrado con Express, SQLite y una primera interfaz en JavaScript, Vite, Three.js y Chart.js.
+Sistema de telemetría para un carro RC con **ESP32**: el carro mide aceleración e inclinación, detecta eventos como frenadas, golpes, inclinaciones y vuelcos, y envía los datos a un servidor. Una interfaz web los muestra en tiempo real con un **modelo 3D del carro**, gráficas sincronizadas e historial de eventos.
 
-## Empezar
+Proyecto académico desarrollado en equipo (Grupo 11) en la UNEMI.
 
-Instala Node.js 24 LTS. Descomprime el ZIP, abre la carpeta `grupo11-telemetria` en VS Code y ejecuta desde esa carpeta:
+## Funcionalidades
+
+- **Visor 3D** del carro con Three.js y tres cámaras (perspectiva, lateral y frontal).
+- **Gráficas** de aceleración e inclinación sincronizadas con la reproducción.
+- Reproductor con pausa, reinicio, velocidad variable y búsqueda en el tiempo.
+- **Modo en vivo**: recibe las mediciones de una sesión del ESP32 cada 500 ms.
+- **Simulador** de escenarios: marcha normal, frenada, impacto, inclinación y vuelco, con umbrales ajustables y comparación de corridas.
+- **Historial** de eventos con búsqueda, filtros, paginación y vista de detalle.
+- Exportación de mediciones a **Excel**.
+- Interfaz adaptable a móvil y controlable con teclado.
+
+## Tecnologías
+
+| Área | Herramientas |
+|---|---|
+| Frontend | JavaScript · Vite · Three.js · Chart.js · ExcelJS |
+| Backend | Node.js · Express |
+| Base de datos | SQLite con migraciones y consultas SQL |
+| Hardware | ESP32 · Arduino/PlatformIO · simulación del circuito en Wokwi |
+| Pruebas | Pruebas del servidor con npm · verificación de la base con Python |
+
+## Arquitectura
+
+```text
+ESP32 (firmware)  →  API Express  →  SQLite  →  Monitor web (Three.js + Chart.js)
+```
+
+```text
+web/          interfaz: escenas 3D, gráficas, simulador y exportación
+servidor/     API Express, validación del contrato y repositorio SQLite
+firmware/     programa del ESP32, circuito de Wokwi y pruebas
+contratos/    formato común de los datos (v1)
+docs/         API, arquitectura, conexión del ESP32 y validación
+evidencias/   resultados de las pruebas de cada escenario
+```
+
+El ESP32 decide y activa las alarmas locales (LED, buzzer y servo), de modo que la seguridad no depende de la conexión Wi-Fi.
+
+## Ejecutar en local
+
+Requisitos: Node.js 24.
 
 ```bash
 npm ci
-npm run dev
+npm run dev        # abre http://127.0.0.1:5173
 ```
 
-Abre la dirección local que imprime Vite, normalmente http://127.0.0.1:5173. Mantén la terminal abierta. Ctrl+C detiene ambos servicios.
-
-La primera ejecución crea `servidor/data/accidentes.sqlite` y carga EV-001 y EV-002. Las ejecuciones siguientes reconocen esos datos sin duplicarlos. Para usar una base anterior, realiza una copia de seguridad y revisa su esquema antes de cambiar DB_PATH. El SQLite antiguo del compañero usa columnas diferentes.
-
-## Qué puedes usar
-
-- Monitor con datos de demostración y consulta de una sesión de la API.
-- Carro 3D construido en Three.js, con cámaras perspectiva, lateral y frontal.
-- Gráficas de aceleración e inclinación sincronizadas con la posición del reproductor.
-- Reproducir, pausar, reiniciar, cambiar velocidad y buscar un tiempo con el deslizador.
-- Tabla con las mediciones y unidades.
-- Simulación sintética de marcha normal, frenada, impacto, inclinación y vuelco.
-- Umbrales ajustables y comparación de corridas mientras la página está abierta.
-- Guardado del evento simulado y sus muestras en Express/SQLite.
-- Historial con búsqueda, filtros, paginación y detalle.
-- Descarga real de Excel desde la web, también con datos locales. Los números provienen del escenario seleccionado.
-- Interfaz adaptable a móvil, controles de teclado y diálogo de exportación.
-
-Las señales de simulación se generan matemáticamente y se evalúan con reglas experimentales. Deben calibrarse con el sensor. El tiempo de activación queda sin medir en nuevas corridas. EV-001 y EV-002 incluyen 20 ms como dato sintético de ejemplo.
-
-## Corrección del aporte de base de datos
-
-Se conservaron las tres muestras de EV-002 / SES-002 a 1000, 1500 y 2200 ms. Se adaptaron el nombre `numero`, la versión numérica 1, las etiquetas en minúsculas y el `sesion_id` del evento. Se mapeó `CRITICA` a `alta`, el nivel máximo del contrato actual.
-
-Archivos para el compañero de base de datos:
-
-- `servidor/db/migraciones/001_crear_tablas.sql`
-- `servidor/db/datos-prueba/002_vuelco.sql`
-- `servidor/db/consultas/obtener_evento.sql`, que recibe el parámetro `:evento_id`
-- `ejemplos/vuelco-002.json`
-- `scripts/verificar_bd.py`
-
-Desde la carpeta principal, con Python instalado:
+Otros comandos:
 
 ```bash
-python scripts/verificar_bd.py
+npm test                       # pruebas del servidor
+npm run build                  # genera web/dist
+python scripts/verificar_bd.py # verifica el esquema y los datos de prueba
 ```
 
-La prueba usa una base en memoria y comprueba las muestras, claves foráneas y reenvíos del SQL.
+La primera ejecución crea la base SQLite con dos eventos de ejemplo. Detalles de la API en [docs/API.md](docs/API.md) y de la conexión del ESP32 en [docs/CONEXION-ESP32.md](docs/CONEXION-ESP32.md).
 
-## Probar datos que van llegando
+## Mi participación
 
-Con el proyecto encendido, abre otra terminal en la carpeta principal:
-
-```bash
-npm run simular -w servidor
-```
-
-Copia el identificador SIM que imprime. En Monitor pulsa **En vivo**, pega ese identificador y pulsa **Conectar sesión**. Los datos aparecen etiquetados como emisor simulado. Para una sesión real del ESP32, utiliza su identificador. La consulta se realiza cada 500 ms. El panel conserva hasta 1000 muestras para evitar sobrecargar el navegador, mientras SQLite almacena todo lo recibido.
-
-En modo local, el historial muestra los dos ejemplos incluidos. Cuando Express responde, muestra sus registros guardados. Las corridas de simulación se guardan al pulsar **Guardar evento en API**. Las corridas sin incidente se pueden exportar, pero no generan un evento en el historial.
-
-## Trabajar en la interfaz
-
-| Archivo | Responsabilidad |
-|---|---|
-| `web/src/main.js` | Pantallas, API, reproducción, filtros y exportación |
-| `web/src/style.css` | Colores, tipografía y adaptación a móvil |
-| `web/src/car.js` | Modelo del vehículo y cámaras Three.js |
-| `web/src/simulation.js` | Generación de señales y reglas experimentales |
-| `servidor/src/adaptadores/http/app.js` | Rutas Express |
-| `servidor/src/adaptadores/sqlite/repositorio.js` | Persistencia |
-| `contratos/v1` | Formato común de datos |
-
-El compañero de frontend puede mejorar los componentes visuales sobre esta base. La persona de base de datos puede trabajar en consultas y nuevas migraciones. Mantengan los nombres y unidades del contrato cuando conecten el firmware.
-
-## Comandos de verificación
-
-```bash
-npm test
-npm run build
-python scripts/verificar_bd.py
-```
-
-`npm run build` genera `web/dist`. Para desarrollar usa `npm run dev`. Vite reenvía las peticiones `/api` a Express en el puerto 3000. Si cambias el puerto del backend, ajusta `web/vite.config.js`.
-
-## Alcance de esta primera interfaz
-
-El carro es un modelo geométrico original construido con Three.js. Puedes sustituirlo después por un GLB. La reproducción muestra la última muestra disponible para cada instante y respeta los intervalos de tiempo.
-
-La comparación de corridas y sus parámetros vive en la memoria de la página. El guardado en la API conserva el evento y las mediciones. Los parámetros se incluyen al exportar directamente la corrida, pero requieren una ampliación de base de datos para conservarse entre reinicios.
-
-La interfaz está preparada para uso local sin API_KEY. La configuración de autenticación en red y el formulario para introducir una clave se deben completar antes de usarla con esa protección activada. La integración física del MPU6050, GPS y actuadores queda por probar con el equipo.
-
-Consulta `docs/API.md` para las peticiones que debe enviar el ESP32. El firmware del archivo anterior del compañero requiere adaptación al contrato y al montaje elegido.
+**Marcos Chulde** · [github.com/marcosinten](https://github.com/marcosinten): primera versión del sistema, visor 3D del carro y la carretera, integración de ramas y adaptación del circuito de Wokwi a la placa ESP32 DevKit V1 y a los materiales reales del equipo.
